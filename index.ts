@@ -1,21 +1,20 @@
 import * as express from "express";
-import * as path from "path";
+import productRoutes from "./endpoints/products";
+import { listenerCount } from "process";
+
 
 const app = express();
-const port = parseInt(process.env.PORT) || process.argv[3] || 8080;
+const port = parseInt(process.env.PORT) || 8080;
 
-app.use(express.static(path.join(__dirname, 'public')))
-  .set('views', path.join(__dirname, 'views'))
-  .set('view engine', 'ejs');
+// Esto hace que puedan porcesar los JSON
+app.use(express.json());
+
+//Routes
+app.use('/api/products', productRoutes);
 
 app.get('/', (req, res) => {
-  res.render('index');
+  res.send('API funcionando');
 });
-
-app.get('/api', (req, res) => {
-  res.json({"msg": "Hello world"});
-});
-
 app.listen(port, () => {
   console.log(`Listening on http://localhost:${port}`);
-});
+})
