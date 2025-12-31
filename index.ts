@@ -1,5 +1,7 @@
+import 'dotenv/config';
 import * as express from "express";
 import productRoutes from "./endpoints/products";
+import userRoutes from "./endpoints/users";
 import { listenerCount } from "process";
 
 
@@ -11,6 +13,8 @@ app.use(express.json());
 
 //Routes
 app.use('/api/products', productRoutes);
+app.use('/api/users', userRoutes);
+
 
 app.get('/', (req, res) => {
   res.send('API funcionando');

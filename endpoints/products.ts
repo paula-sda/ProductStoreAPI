@@ -1,9 +1,11 @@
 import { Router } from "express";
-import { Product, UpdateProduct } from "../interfaces/products";
+import { CreateProduct, Product, UpdateProduct } from "../interfaces/products";
+import { pool } from "../database/db";
+
 
 const router = Router();
 
-const products: Product[] = [
+/*const products: Product[] = [
   {
     "id": 1,
     "title": "Fjallraven - Foldsack No. 1 Backpack, Fits 15 Laptops",
@@ -59,82 +61,112 @@ const products: Product[] = [
     "rating": { "rate": 3.9, "count": 70 }
   }
   // ... resto de productos
-];
+];*/
 
 // GET ALL
 router.get('/', (req, res) => {
-  res.json(products);
+  pool.query('SELECT * FROM products')
+    .then(result => {
+      res.json(result.rows);
+    })
+    .catch(error => {
+      console.error('Error executing query', error);
+      res.status(500).json({ error: 'Internal server error' });
+    });
 });
 
 // GET BY ID
 router.get('/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const product = products.find(product => product.id === id);
-
-  if(product){
-    res.json(product);
-  } else {
-    res.status(404).json({ message: 'Product not found' });
-  }
+  pool.query('SELECT * FROM products WHERE id = $1', [req.params.id])
+    .then(result => {
+      if (result.rows.length === 0) {
+        res.status(404).json({ message: 'Product not found' });
+      } else {
+        res.json(result.rows[0]);
+      }
+    })
+    .catch(error => {
+      console.error('Error executing query', error);
+      res.status(500).json({ error: 'Internal server error' });
+    });
 });
 
 // POST
 router.post('/', (req, res) => {
-  try {
-    const { title, price, description, category, image, rating } = req.body;
+  const product: CreateProduct = req.body;
 
-    if (!title || !price || !description || !category || !image || !rating) {
-      return res.status(400).json({ message: 'Missing required fields' });
-    }
-
-    const newProduct: Product = {
-      id: products.length + 1,
-      title,
-      price,
-      description,
-      category,
-      image,
-      rating
-    }
-
-    products.push(newProduct);
-    res.status(201).json(newProduct);
-
-  } catch(error){
-    res.status(500).json({ message: 'Internal server error' });
-  }
+  pool.query(
+    `INSERT INTO products (title, price, description, category, image)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id`,
+    [
+      product.title,
+      product.price,
+      product.description,
+      product.category,
+      product.image
+    ]
+  )
+    .then(result => {
+      res.json({ message: 'Product created', id: result.rows[0].id });
+    })
+    .catch(error => {
+      console.error('Error executing query', error);
+      res.status(500).json({ error: 'Internal server error' });
+    });
 });
 
 // PUT
 router.put('/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const productIndex = products.findIndex(product => product.id === id);
+  const id = req.params.id;
+  const product: UpdateProduct = req.body;
 
-  if(productIndex !== -1){
-    const product = products[productIndex];
-    const updatedProductBody: UpdateProduct = req.body;
-    const updatedProduct: Product = { ...product, ...updatedProductBody };
-
-    products[productIndex] = updatedProduct;
-    res.json(updatedProduct);
-
-  } else {
-    res.status(404).json({ message: 'Product not found' });
-  }
+  pool.query(
+    `UPDATE products 
+     SET title = $1, price = $2, description = $3, category = $4, image = $5
+     WHERE id = $6
+     RETURNING *`,
+    [
+      product.title,
+      product.price,
+      product.description,
+      product.category,
+      product.image,
+      id
+    ]
+  )
+    .then(result => {
+      if (result.rowCount === 0) {
+        res.status(404).json({ message: 'Product not found' });
+      } else {
+        res.json(result.rows[0]);
+      }
+    })
+    .catch(error => {
+      console.error('Error executing query', error);
+      res.status(500).json({ error: 'Internal server error' });
+    });
 });
 
 // DELETE
 router.delete('/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const product = products.find(product => product.id === id);
+  const id = req.params.id;
 
-  if (product) {
-    const index = products.indexOf(product);
-    products.splice(index, 1);
-    res.json({ message: 'Product deleted successfully' });
-  } else {
-    res.status(404).json({ message: 'Product not found' });
-  }
+  pool.query(
+    'DELETE FROM products WHERE id = $1 RETURNING *',
+    [id]
+  )
+    .then(result => {
+      if (result.rowCount === 0) {
+        res.status(404).json({ message: 'Product not found' });
+      } else {
+        res.json({ message: 'Product deleted successfully' });
+      }
+    })
+    .catch(error => {
+      console.error('Error executing query', error);
+      res.status(500).json({ error: 'Internal server error' });
+    });
 });
 
 export default router;
